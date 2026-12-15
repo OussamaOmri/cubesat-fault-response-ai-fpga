@@ -4,7 +4,8 @@ $root = Split-Path $PSScriptRoot -Parent
 Set-Location $root
 New-Item -ItemType Directory -Force sim/work | Out-Null
 $files = @(Get-ChildItem rtl -Filter *.vhd | ForEach-Object { "rtl/$($_.Name)" }) + @("tb/tb_$Tb.vhd")
-cmd /c "ghdl -i --std=08 --workdir=sim/work $($files -join ' ') 2>&1" | Out-Null
+$imp = cmd /c "ghdl -i --std=08 --workdir=sim/work $($files -join ' ') 2>&1" | Out-String
+if ($LASTEXITCODE -ne 0) { Write-Host $imp; Write-Host "IMPORT FAILED"; exit 2 }
 $mk = cmd /c "ghdl -m --std=08 --workdir=sim/work tb_$Tb 2>&1" | Out-String
 if ($LASTEXITCODE -ne 0) { Write-Host $mk; Write-Host "BUILD FAILED"; exit 2 }
 $vcdArg = if ($Vcd) { "--vcd=$Vcd" } else { "" }
