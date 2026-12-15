@@ -20,3 +20,13 @@ void frame_assess(uint8_t out[8], uint8_t seq, uint8_t ss, uint8_t cls, uint8_t 
 { build(out, 0x1, seq, ss, cls, risk, hz); }
 
 void frame_heartbeat(uint8_t out[8], uint8_t seq) { build(out, 0x2, seq, 0, 0, 0, 0); }
+
+int frame_status_parse(const uint8_t in[8], status_t *out)
+{
+    if (in[0] != 0x5A || in[1] != 0x18) return -1;
+    uint8_t c = 0;
+    for (int i = 1; i <= 6; i++) c = crc8_update(c, in[i]);
+    if (c != in[7]) return -1;
+    out->seq_echo = in[2]; out->state = in[3]; out->rail_mask = in[4]; out->flags = in[5]; out->err_count = in[6];
+    return 0;
+}

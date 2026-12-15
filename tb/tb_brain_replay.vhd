@@ -53,13 +53,18 @@ begin
     variable prev_rl : std_logic_vector(3 downto 0) := "0111";
     variable first : boolean := true;
     file ftr : text open write_mode is "sim/replay_trace.csv";
+    file fst : text open write_mode is "sim/replay_status.csv";
     variable o : line;
   begin
     if rising_edge(clk) then
       if first then
-        write(o, string'("slot,clk_in_slot,level,rails")); writeline(ftr, o); first := false;
+        write(o, string'("slot,clk_in_slot,level,rails")); writeline(ftr, o);
+        write(o, string'("slot,payload")); writeline(fst, o); first := false;
       end if;
-      if s_ok = '1' then err_cnt <= to_integer(unsigned(s_payload(7 downto 0))); end if;
+      if s_ok = '1' then
+        err_cnt <= to_integer(unsigned(s_payload(7 downto 0)));
+        write(o, idx_s); write(o, string'(",")); hwrite(o, s_payload); writeline(fst, o);
+      end if;
       if new_slot = '1' then m := state_t'pos(state); cnt := 0; else m := maximum(m, state_t'pos(state)); cnt := cnt + 1; end if;
       max_lvl <= m;
       if state /= prev_st or rail_mask /= prev_rl then

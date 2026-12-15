@@ -16,7 +16,7 @@ static void map(float p, int sev, int risk)
     }
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
     uint8_t c = 0;
     for (const char *p = "123456789"; *p; p++) c = crc8_update(c, (uint8_t)*p);
@@ -45,6 +45,35 @@ int main(void)
     CHECK(score_to_proba(0.166f, 0.166f) == 0.5f);
     CHECK(score_to_proba(1.0f, 0.166f) == 1.0f);
     CHECK(score_to_proba(0.083f, 0.166f) > 0.24f && score_to_proba(0.083f, 0.166f) < 0.26f);
+
+    /* STATUS frame: expected bytes from ml/frame_ref.py status_frame(7, 3, 0b1011, 0b101, 2) */
+    const uint8_t st[8] = {0x5A, 0x18, 0x07, 0x03, 0x0B, 0x05, 0x02, 0x61};
+    status_t s;
+    CHECK(frame_status_parse(st, &s) == 0);
+    CHECK(s.seq_echo == 7 && s.state == 3 && s.rail_mask == 0x0B && s.flags == 5 && s.err_count == 2);
+    uint8_t bad[8]; memcpy(bad, st, 8);
+    bad[7] ^= 1; CHECK(frame_status_parse(bad, &s) == -1);
+    memcpy(bad, st, 8); bad[0] = 0xA5; CHECK(frame_status_parse(bad, &s) == -1);
+    memcpy(bad, st, 8); bad[1] = 0x11; CHECK(frame_status_parse(bad, &s) == -1);
+
+    /* optional: every STATUS frame the VHDL muscle sent during the replay must parse, and state and rails must agree */
+    if (argc > 1) {
+        FILE *fp = fopen(argv[1], "r");
+        if (!fp) { perror("open"); return 2; }
+        char line[64]; int n = 0;
+        static const uint8_t rails_of[5] = {0x7, 0x7, 0x3, 0xB, 0x0};   /* NORMAL WATCH ISOLATE BACKUP SAFE */
+        while (fgets(line, sizeof line, fp)) {
+            uint8_t f[8]; unsigned v;
+            for (int i = 0; i < 8; i++) { if (sscanf(line + 2 * i, "%2x", &v) != 1) return 2; f[i] = (uint8_t)v; }
+            if (frame_status_parse(f, &s) != 0 || s.state > 4 || s.rail_mask != rails_of[s.state] || s.err_count != 0) {
+                printf("FAIL status frame %d\n", n); fails++;
+            }
+            n++;
+        }
+        fclose(fp);
+        CHECK(n > 0);
+        printf("%d VHDL STATUS frames parsed\n", n);
+    }
 
     printf(fails ? "FRAME FAIL\n" : "FRAME PASS\n");
     return fails != 0;

@@ -42,3 +42,8 @@ def assess_from_proba(p):
     risk = int(f(p * f(255) + f(0.5)))
     sev = 8 + min(3, int(f((p - f(0.5)) * f(8)))) if p >= f(0.5) else 0
     return sev, risk
+
+
+def status_frame(seq_echo, state, rails, flags, err_count) -> bytes:
+    body = bytes([0x18, seq_echo, state, rails, flags, err_count])
+    return bytes([0x5A]) + body + bytes([crc8(body)])
