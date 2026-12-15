@@ -59,10 +59,10 @@ begin
 
     -- 2. content follows the inputs
     state <= BACKUP; rail_mask <= "1011"; seq_echo <= x"2A";
-    guard_tripped <= '1'; crc_error_seen <= '1'; err_count <= x"05";
+    guard_tripped <= '1'; err_count <= x"05";
     wait until n_ok = 2 for 30000 * CLK_P;
     assert n_ok = 2 report "second periodic frame missing" severity failure;
-    assert plog(1) = x"18" & x"2A" & x"03" & x"0B" & x"05" & x"05" report "frame content with inputs" severity failure;
+    assert plog(1) = x"18" & x"2A" & x"03" & x"0B" & x"01" & x"05" report "frame content with inputs (guard flag only)" severity failure;
 
     -- 3. state_changed gives a frame well before the next period
     idle(100); change_pulse;
@@ -74,19 +74,22 @@ begin
     wait until n_ok = 5 for 4000 * CLK_P;
     assert n_ok = 5 report "two separated changes must give two frames" severity failure;
 
-    -- 5. silent flag shows up as bit 1
-    silent <= '1'; idle(100); change_pulse;
+    -- 5. each flag alone lands on its own bit: silent = bit 1, crc seen = bit 2
+    guard_tripped <= '0'; silent <= '1'; idle(100); change_pulse;
     wait until n_ok = 6 for 3000 * CLK_P;
-    assert plog(5)(15 downto 8) = x"07" report "flags: guard + silent + crc" severity failure;
+    assert plog(5)(15 downto 8) = x"02" report "flags: silent only must be 02" severity failure;
+    silent <= '0'; crc_error_seen <= '1'; idle(100); change_pulse;
+    wait until n_ok = 7 for 3000 * CLK_P;
+    assert plog(6)(15 downto 8) = x"04" report "flags: crc seen only must be 04" severity failure;
 
     -- 6. a change during a transmission is sent right after, with the new state
     wait until tx = '0' for 30000 * CLK_P;                 -- start of the next periodic frame
     idle(300);
     state <= ISOLATE; rail_mask <= "0011"; change_pulse;
-    wait until n_ok = 8 for 6000 * CLK_P;
-    assert n_ok = 8 report "change during transmission: expected a follow-up frame" severity failure;
-    assert plog(6)(31 downto 24) = x"03" report "in-flight frame must keep its snapshot (BACKUP)" severity failure;
-    assert plog(7)(31 downto 24) = x"02" and plog(7)(23 downto 16) = x"03"
+    wait until n_ok = 9 for 6000 * CLK_P;
+    assert n_ok = 9 report "change during transmission: expected a follow-up frame" severity failure;
+    assert plog(7)(31 downto 24) = x"03" report "in-flight frame must keep its snapshot (BACKUP)" severity failure;
+    assert plog(8)(31 downto 24) = x"02" and plog(8)(23 downto 16) = x"03"
       report "follow-up frame must show ISOLATE" severity failure;
 
     assert n_crc = 0 report "receiver saw crc or framing errors" severity failure;
