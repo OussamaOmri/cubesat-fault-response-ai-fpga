@@ -80,3 +80,6 @@ Needs GHDL (tested with 6.0.0, mcode) and Python with matplotlib for the plots.
 
 ## Next: firmware on the board (not started)
 Needs the Nucleo-F446RE connected over USB, a toolchain (STM32CubeIDE 2.3.0 includes `arm-none-eabi-gcc` 14.3; PlatformIO has no ARM packages installed), DWT cycle counter to time `feat_finish` and `gbt_predict_proba`, UART to the PC first and later to the Nexys3 (which also needs Xilinx ISE 14.7). The C in `brain/` is written for that target (float32, no malloc; `expf` and `sqrtf` from libm).
+
+## License
+Code: MIT (see [LICENSE](LICENSE)). Data: OPS-SAT-AD v2 by Ruszczak et al., CC BY 4.0, not included in this repository; download it separately.
