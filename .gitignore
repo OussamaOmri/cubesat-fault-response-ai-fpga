@@ -9,3 +9,4 @@ __pycache__/
 brain/test_features
 brain/test_frame
 brain/run_segments
+sim/replay_*

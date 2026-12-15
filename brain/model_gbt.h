@@ -5,5 +5,6 @@
 #define GBT_TREES 100
 #define GBT_NODES 1442
 #define GBT_BYTES 13178
+#define GBT_OP_THR 0.166448779f   /* 5% false-alarm threshold from train CV */
 float gbt_predict_proba(const float x[N_FEATURES]);
 #endif

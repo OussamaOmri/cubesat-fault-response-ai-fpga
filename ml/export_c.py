@@ -16,7 +16,7 @@ def flt(v):
     return (t if any(c in t for c in ".en") else t + ".0") + "f"
 
 
-def write(model, subset, out_dir, X_check):
+def write(model, subset, out_dir, X_check, op_thr):
     assert subset == ORDER, "subset must match the feature order in brain/features.h"
     lr = float(model.learning_rate)
     trees = [e[0].tree_ for e in model.estimators_]
@@ -42,6 +42,7 @@ def write(model, subset, out_dir, X_check):
 #define GBT_TREES {len(trees)}
 #define GBT_NODES {n}
 #define GBT_BYTES {size}
+#define GBT_OP_THR {flt(op_thr)}   /* 5% false-alarm threshold from train CV */
 float gbt_predict_proba(const float x[N_FEATURES]);
 #endif
 """)
@@ -73,7 +74,9 @@ float gbt_predict_proba(const float x[N_FEATURES])
 
 
 if __name__ == "__main__":
+    import json
     from data import load_dataset, split
+    thr = json.load(open(Path(__file__).parent / "out" / "trees.json"))["b_no_shortcut"]["threshold"]
     m = joblib.load(Path(__file__).parent / "out" / "gbt_b_no_shortcut.joblib")
     tr, _ = split(load_dataset())
-    print(write(m, VARIANTS["b_no_shortcut"], Path(__file__).parent.parent / "brain", clean(tr[ORDER])))
+    print(write(m, VARIANTS["b_no_shortcut"], Path(__file__).parent.parent / "brain", clean(tr[ORDER]), thr))

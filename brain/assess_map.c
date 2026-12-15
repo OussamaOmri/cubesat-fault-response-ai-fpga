@@ -13,3 +13,9 @@ void assess_from_proba(float p, uint8_t *sev, uint8_t *risk, uint8_t *cls, uint8
     }
     *cls = 255; *horizon = 255;
 }
+
+float score_to_proba(float p, float thr)
+{
+    if (p < thr) return 0.5f * p / thr;
+    return 0.5f + 0.5f * (p - thr) / (1.0f - thr);
+}

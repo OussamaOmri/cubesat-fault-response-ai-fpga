@@ -41,6 +41,11 @@ int main(void)
     map(2.0f, 11, 255);
     map(0.0f / 0.0f, 0, 0);
 
+    CHECK(score_to_proba(0.0f, 0.166f) == 0.0f);
+    CHECK(score_to_proba(0.166f, 0.166f) == 0.5f);
+    CHECK(score_to_proba(1.0f, 0.166f) == 1.0f);
+    CHECK(score_to_proba(0.083f, 0.166f) > 0.24f && score_to_proba(0.083f, 0.166f) < 0.26f);
+
     printf(fails ? "FRAME FAIL\n" : "FRAME PASS\n");
     return fails != 0;
 }
