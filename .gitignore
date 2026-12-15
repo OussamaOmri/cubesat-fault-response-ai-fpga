@@ -6,3 +6,6 @@ sim/events.csv
 ml/out/
 __pycache__/
 .pytest_cache/
+brain/test_features
+brain/test_frame
+brain/run_segments

@@ -48,6 +48,8 @@ begin
   stim : process
     constant GOOD : b6_t := (x"11", x"01", x"23", x"02", x"C8", x"03");
     variable bad  : b6_t;
+    type b8_t is array (0 to 7) of std_logic_vector(7 downto 0);
+    constant C_FRAME : b8_t := (x"A5", x"11", x"01", x"23", x"02", x"C8", x"03", x"BB");
     procedure frame(p : b6_t; corrupt : boolean := false) is
       variable crc : std_logic_vector(7 downto 0) := crc_of(p);
     begin
@@ -105,6 +107,11 @@ begin
     put(byte_in, byte_valid, crc_of(GOOD));
     wait for 5 * CLK_P;
     assert n_ok = 5 report "foreign SOF accepted" severity failure;
+
+    -- 8. bytes produced by the C encoder (brain/frame.c, literal incl. CRC) are accepted
+    for i in 0 to 7 loop put(byte_in, byte_valid, C_FRAME(i)); end loop;
+    wait for 5 * CLK_P;
+    assert n_ok = 6 and last_payload = x"11012302C803" report "C-encoded frame rejected" severity failure;
 
     report "TB_PASS";
     finish;
