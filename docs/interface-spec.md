@@ -1,5 +1,5 @@
-# Interface spec v0.1 (DRAFT)
-Status 2026-12-15: the principle "brain suggests, muscle decides" is a fixed design rule. Frame layouts, timeouts and arbiter rule are still draft.
+# Interface spec v0.2
+Status 2026-12-15: implemented in `rtl/` and checked by the testbenches. "Brain suggests, muscle decides" is a fixed design rule. Changes made while building are listed at the end.
 
 Brain board (STM32 Nucleo-F446RE) <-> FPGA muscle (VHDL, simulated in GHDL, later Nexys3). Personal re-implementation of a CubeSat on-board anomaly response; no code or data from other projects.
 

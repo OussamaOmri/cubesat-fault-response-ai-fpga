@@ -21,6 +21,20 @@ Example from the demo ([docs/demo.html](docs/demo.html)): a telemetry segment ar
 
 **Status:** everything above is verified in simulation. Nothing runs on a board yet (see "Next").
 
+## Model comparison: boosted trees vs a neural network
+
+Two models were trained on the same real telemetry and judged on the same 529 held-out segments, with the same rule (alarm threshold set so that normal segments are wrongly flagged 5% of the time, chosen on training data only):
+
+![trees vs 1D-CNN](docs/model_comparison.png)
+
+| model | what it is | recall at 5% false alarms | AUC-PR |
+|---|---|---|---|
+| **Gradient-boosted trees (chosen)** | 100 small decision trees, 14 summary features, 13 KB | **0.894** | **0.953** |
+| 1D-CNN (z-scored input) | small neural net on the raw samples, 2,801 weights, 3 seeds | 0.779 | 0.910 |
+| 1D-CNN (+ amplitude input) | same, with the signal's amplitude added | 0.755 | 0.909 |
+
+The trees win by at least 11 recall points and they are tiny and explainable, so they are the brain. The CNN was not tuned as heavily as the trees (fixed settings, 3 seeds); the gap is large and stable across seeds, but a heavily tuned network could close part of it. Seed check for the trees: recall 0.885 to 0.894 over 5 seeds. Full tables, per-channel results and the protocol: [docs/brain-results.md](docs/brain-results.md).
+
 ```mermaid
 flowchart LR
   T[telemetry frames] --> G[reflex guard<br/>limit, rate, stuck]
@@ -35,12 +49,12 @@ flowchart LR
 ```
 
 ## Results
-11 of 11 testbenches pass; six end-to-end scenarios; measured reaction time 6 clocks (60 ns at 100 MHz) after the last frame byte. Details and plots: [docs/results.md](docs/results.md).
+12 of 12 testbenches pass (one of them, `tb_defaults`, runs the real default timeouts: 50 ms steps, 500 ms brain silence, 100 ms status); six end-to-end scenarios; measured reaction time 6 clocks (60 ns at 100 MHz) after the last frame byte. Details and plots: [docs/results.md](docs/results.md).
 
 ## Brain model
-Gradient-boosted trees (100 trees, depth 3, 14 features, 13 KB of C arrays) trained on OPS-SAT-AD real telemetry (2,123 labelled segments, ESA operators' labels). Test set (529 segments): recall 0.894 at 5.8% false alarms, AUC-PR 0.953. A 1,100-sample-buffer C feature extractor and the exported trees match Python (trees alone to 3e-7); the 529 test segments, run through the C brain and the VHDL muscle at real baud timing, made the muscle act in 125 slots, exactly as the model decided (529 of 529 slots matched). A small 1D-CNN (2,801 parameters) was trained as challenger and lost: 0.779 recall at 5% false alarms against 0.912 for the trees. All numbers and the ways they can mislead: [docs/brain-results.md](docs/brain-results.md).
+Gradient-boosted trees (100 trees, depth 3, 14 features, 13 KB of C arrays) trained on OPS-SAT-AD real telemetry (2,123 labelled segments, ESA operators' labels). Test set (529 segments): recall 0.894 at 5.8% false alarms, AUC-PR 0.953. A 1,100-sample-buffer C feature extractor and the exported trees match Python (trees alone to 3e-7); the 529 test segments, run through the C brain and the VHDL muscle at real baud timing, made the muscle act in 125 slots, exactly as the model decided (529 of 529 slots matched). A small 1D-CNN (2,801 parameters) was trained as challenger and lost (see the comparison above). All numbers and the ways they can mislead: [docs/brain-results.md](docs/brain-results.md).
 
-Limits: labels are binary (no fault class), detection is per whole segment (flagging from the first 8-64 samples only works with many false alarms; this is not forecasting), one satellite and one mission, and the C port differs from Python on 9 of 2,123 segments because float32 flips near-tied peak counts (2 decision flips).
+Limits: labels are binary (no fault class), detection is per whole segment (a second model trained on partial segments catches about half of the anomalies from the first 32 to 64 samples at about 3% false alarms, and little before that; this is not forecasting), one satellite and one mission, and the C port differs from Python on 9 of 2,123 segments because float32 flips near-tied peak counts (2 decision flips).
 
 ## See it
 ![demo](docs/demo.png)

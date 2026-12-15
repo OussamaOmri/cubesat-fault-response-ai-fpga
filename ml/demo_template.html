@@ -81,7 +81,11 @@ table{border-collapse:collapse;width:100%;font-size:13px}td,th{padding:3px 6px;b
 </div>
 
 <div class="stack">
-
+ <div class="card" style="border:2px solid var(--blue)"><h2 style="color:var(--blue)">★ Model comparison: gradient-boosted trees vs 1D-CNN</h2>
+  <div style="font-size:15px;margin-bottom:8px"><b>Two AI models were trained on the same real data and judged on the same 529 held-out segments. The trees won, so the trees are the brain.</b></div>
+  <svg id="bars" viewBox="0 0 700 194" width="100%"></svg>
+  <table id="cmp"></table>
+  <div class="note">Recall at 5% false alarms = share of real anomalies caught when only 5% of normal segments may be wrongly flagged. AUC-PR summarises precision against recall (1.0 is perfect). The CNN (2,801 weights) ran with 3 random seeds and fixed settings; the trees were tuned by cross-validation. The CNN also got an amplitude input and still lost. Protocol and per-channel numbers: docs/brain-results.md.</div></div>
  <div class="card"><h2>1 · The telemetry segment</h2><div id="head"></div><svg id="sig" viewBox="0 0 760 170" width="100%"></svg></div>
 
  <div class="card"><h2>2 · The brain's decision</h2><div id="brain"></div></div>
@@ -90,9 +94,7 @@ table{border-collapse:collapse;width:100%;font-size:13px}td,th{padding:3px 6px;b
 
  <div class="card"><h2>4 · The muscle's reaction (GHDL simulation, 100 MHz clock)</h2><svg id="mus" viewBox="0 0 760 250" width="100%"></svg><div class="note" id="musnote"></div></div>
 
- <div class="two"><div class="card"><h2>Trees vs CNN</h2><svg id="bars" viewBox="0 0 380 210" width="100%"></svg><div class="note">Test recall when the false-alarm rate is held at 5%. Trees won; the CNN was the challenger.</div></div>
-
- <div class="card"><h2>Flagging early (first k samples)</h2><svg id="early" viewBox="0 0 380 232" width="100%"></svg><div class="note">Recall stays high but false alarms explode: truncated segments look abnormal to a model trained on full ones. Not forecasting.</div></div></div>
+ <div class="two"><div class="card"><h2>Flagging early (first k samples)</h2><svg id="early" viewBox="0 0 380 232" width="100%"></svg><div class="note">Solid lines: a model trained on partial segments. Dashed: the full-segment model on partial segments (false alarms explode). Weak from 8 samples, about half of anomalies from 32 at 3% false alarms. Not forecasting.</div></div></div>
 
 </div></main>
 <footer style="padding:0 24px 28px;color:var(--mute);font-size:12.5px;max-width:1200px">
@@ -228,25 +230,24 @@ function muscle(s){const g=$("mus");g.innerHTML="";const W=760,L=84,R=10,T=8,CL=
 
 // static charts
 
-(function(){const g=$("bars");const W=380,L=150,mx=1;D.bars.forEach(([k,v],i)=>{const y=14+i*29;
-
- g.appendChild(el("text",{x:2,y:y+13},({a_all18:"trees, 18 features",b_no_shortcut:"trees, 14 (chosen)",c_no_peaks:"trees, no peaks",d_no_shortcut_no_peaks:"trees, 9 features","cnn_zscore (mean of 3 seeds)":"CNN, z-score","cnn_amp (mean of 3 seeds)":"CNN, + amplitude"})[k]));
-
- g.appendChild(el("rect",{x:L,y:y,width:(W-L-40)*v/mx,height:18,fill:k.startsWith("cnn")?"#8250df":"#0969da",rx:3}));
-
- g.appendChild(el("text",{x:L+(W-L-40)*v/mx+5,y:y+13},v.toFixed(3)))})})();
-
+(function(){const g=$("bars"),NM={a_all18:"Trees, 18 features",b_no_shortcut:"Trees, 14 features (chosen)",c_no_peaks:"Trees, no peak features",d_no_shortcut_no_peaks:"Trees, 9 features","cnn_zscore (mean of 3 seeds)":"1D-CNN, z-scored input","cnn_amp (mean of 3 seeds)":"1D-CNN, + amplitude input"};
+ const L=215,W=700;D.bars.forEach(([k,v,ap],i)=>{const y=6+i*28,cnn=k.startsWith("cnn"),best=k==="b_no_shortcut";
+ g.appendChild(el("text",{x:2,y:y+14,style:best?"font-weight:700":""},NM[k]));
+ g.appendChild(el("rect",{x:L,y:y,width:(W-L-60)*v,height:20,fill:cnn?"#8250df":"#0969da",rx:3,opacity:best?1:.8}));
+ g.appendChild(el("text",{x:L+(W-L-60)*v+6,y:y+14,style:"font-weight:600"},v.toFixed(3)))});
+ g.appendChild(el("text",{x:L,y:188,style:"fill:#5b6572"},"recall at 5% false alarms (higher is better)"));
+ $("cmp").innerHTML="<tr><th>model</th><th>kind</th><th>recall @5% false alarms</th><th>AUC-PR</th></tr>"+D.bars.map(([k,v,ap])=>`<tr${k==="b_no_shortcut"?' style="background:#ddf4ff;font-weight:600"':""}><td>${NM[k]}</td><td>${k.startsWith("cnn")?"neural net":"boosted trees"}</td><td>${v.toFixed(3)}</td><td>${ap.toFixed(3)}</td></tr>`).join("")})();
 (function(){const g=$("early"),W=380,H=210,L=34,B=28,T=10,E=D.early;g.appendChild(el("rect",{x:L,y:T,width:W-L-8,height:H-T-B,fill:"#fafbfc",stroke:"#d8dee4"}));
 
  const X=i=>L+(W-L-14)*i/(E.length-1),Y=v=>T+(H-T-B)*(1-v);
 
  [0,.5,1].forEach(v=>{g.appendChild(el("text",{x:4,y:Y(v)+4},v));});
 
- [["recall","#1a7f37"],["far","#cf222e"]].forEach(([k,c])=>{g.appendChild(el("polyline",{points:E.map((r,i)=>X(i)+","+Y(r[k])).join(" "),fill:"none",stroke:c,"stroke-width":2}))});
+ [["recall_p","#1a7f37",""],["far_p","#cf222e",""],["far","#cf222e","4 3"]].forEach(([k,c,d])=>{g.appendChild(el("polyline",{points:E.map((r,i)=>X(i)+","+Y(r[k])).join(" "),fill:"none",stroke:c,"stroke-width":2,"stroke-dasharray":d,opacity:d?.55:1}))});
 
  E.forEach((r,i)=>g.appendChild(el("text",{x:X(i)-8,y:H-12},r.k>5000?"full":r.k)));
 
- g.appendChild(el("text",{x:L+110,y:T+34,style:"fill:#1a7f37"},"recall"));g.appendChild(el("text",{x:L+10,y:T+105,style:"fill:#cf222e"},"false-alarm rate"));g.appendChild(el("text",{x:L+80,y:H+16},"first k samples of the segment"))})();
+ g.appendChild(el("text",{x:L+8,y:T+14,style:"fill:#1a7f37;font-weight:600"},"━ recall (trained on partial segments)"));g.appendChild(el("text",{x:L+8,y:T+28,style:"fill:#cf222e;font-weight:600"},"━ false alarms (same model)"));g.appendChild(el("text",{x:L+8,y:T+42,style:"fill:#c97c85"},"┅ false alarms, full-segment model"));g.appendChild(el("text",{x:L+80,y:H+16},"first k samples of the segment"))})();
 
 draw();select(I.findIndex(s=>cat(s)==="hit"));
 

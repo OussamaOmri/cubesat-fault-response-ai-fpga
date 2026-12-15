@@ -11,6 +11,10 @@ ROOT = Path(__file__).parent.parent
 OUT = Path(__file__).parent / "out"
 
 
+def aucpr(y, s):
+    return round(float(metrics(y, s, 0.5)["auc_pr"]), 3)
+
+
 def matched(y, s):
     m = metrics(y, s, threshold_at_far(y, s, 0.05))
     return round(m["recall"], 3)
@@ -33,11 +37,18 @@ def main():
                           y=int(r.y_true), p=round(float(r.p), 4), sev=int(r.sev), frame=frames[i],
                           lvl=int(res.max_level[i]), v=[float(f"{x:.5g}") for x in v[idx]], ev=ev))
     y = test.anomaly.values
-    bars = [(k, matched(y, np.load(OUT / f"gbt_{k}_testscores.npy"))) for k in trees if k != "baselines"]
+    bars = []
+    for k in trees:
+        if k != "baselines":
+            sc = np.load(OUT / f"gbt_{k}_testscores.npy"); bars.append((k, matched(y, sc), aucpr(y, sc)))
     for kind in ("cnn_zscore", "cnn_amp"):
-        bars.append((kind + " (mean of 3 seeds)", round(float(np.mean([matched(y, np.load(OUT / f"{kind}_seed{s}_testscores.npy"))
-                                                                         for s in range(3)])), 3)))
+        sc = [np.load(OUT / f"{kind}_seed{s}_testscores.npy") for s in range(3)]
+        bars.append((kind + " (mean of 3 seeds)", round(float(np.mean([matched(y, t) for t in sc])), 3),
+                     round(float(np.mean([aucpr(y, t) for t in sc])), 3)))
     early = pd.read_csv(OUT / "early.csv").to_dict("records")
+    em = pd.read_csv(OUT / "early_model.csv")
+    for r, (_, q) in zip(early, em.iterrows()):
+        r["recall_p"], r["far_p"] = float(q.recall), float(q.far)
     data = dict(items=items, thr=thr, bars=bars, early=early, perch=trees["b_no_shortcut"]["per_channel"])
     html = (Path(__file__).parent / "demo_template.html").read_text(encoding="utf-8").replace(
         "/*DATA*/null", json.dumps(data, separators=(",", ":"), default=float))
