@@ -66,7 +66,7 @@ table{border-collapse:collapse;width:100%;font-size:13px}td,th{padding:3px 6px;b
 
 <div class="stack">
 
- <div class="card"><h2>All 529 test segments</h2>
+ <div class="card"><h2>All 529 test segments</h2><div class="note" style="margin:0 0 6px">Click a square (or press ← →) to replay that segment.</div>
 
   <div class="leg"><span><i style="background:var(--hit)"></i>anomaly, muscle acted</span><span><i style="background:var(--miss)"></i>anomaly missed</span><span><i style="background:var(--fa)"></i>false alarm</span><span><i style="background:var(--quiet)"></i>normal, quiet</span></div>
 
@@ -92,9 +92,13 @@ table{border-collapse:collapse;width:100%;font-size:13px}td,th{padding:3px 6px;b
 
  <div class="two"><div class="card"><h2>Trees vs CNN</h2><svg id="bars" viewBox="0 0 380 210" width="100%"></svg><div class="note">Test recall when the false-alarm rate is held at 5%. Trees won; the CNN was the challenger.</div></div>
 
- <div class="card"><h2>Flagging early (first k samples)</h2><svg id="early" viewBox="0 0 380 210" width="100%"></svg><div class="note">Recall stays high but false alarms explode: truncated segments look abnormal to a model trained on full ones. Not forecasting.</div></div></div>
+ <div class="card"><h2>Flagging early (first k samples)</h2><svg id="early" viewBox="0 0 380 232" width="100%"></svg><div class="note">Recall stays high but false alarms explode: truncated segments look abnormal to a model trained on full ones. Not forecasting.</div></div></div>
 
 </div></main>
+<footer style="padding:0 24px 28px;color:var(--mute);font-size:12.5px;max-width:1200px">
+<b>What this is:</b> a software-in-the-loop demo. The brain's C code and the muscle's VHDL are real; the muscle runs in a GHDL simulation, not on an FPGA board yet, and the brain runs on a PC, not on the STM32 yet. It shows a personal re-implementation of an on-board fault-response idea (the brain suggests, the muscle decides), not a flight system.<br>
+<b>Limits:</b> labels are binary (normal/anomaly, no fault type); detection is per complete segment, not forecasting; one satellite, one mission; the 24 false alarms and 12 misses above are real results, not hidden.<br>
+<b>Data:</b> OPS-SAT-AD v2, Ruszczak et al., licensed CC BY 4.0, official train/test split; the model never saw these test segments during training. Source and tests: the <code>astra-brain-muscle</code> repository, <code>docs/brain-results.md</code>.</footer>
 
 <script>
 
@@ -166,7 +170,7 @@ function sig(s){const g=$("sig");g.innerHTML="";const W=760,H=170,L=58,R=10,T=10
 
 function brain(s){const thr=D.thr,alarm=s.sev>=8;const w=520,x=p=>20+w*p;
 
- const bar=`<svg viewBox="0 0 600 62" width="100%"><rect x="20" y="22" width="${w}" height="16" rx="4" fill="#eef1f4"/><rect x="20" y="22" width="${w*s.p}" height="16" rx="4" fill="${alarm?"#cf222e":"#0969da"}"/><line x1="${x(thr)}" x2="${x(thr)}" y1="14" y2="46" stroke="#000" stroke-width="2"/><text x="${x(thr)-40}" y="11">alarm threshold ${thr.toFixed(3)}</text><text x="20" y="58">0</text><text x="${20+w-6}" y="58">1</text><text x="${x(s.p)-14}" y="58">${s.p.toFixed(3)}</text></svg>`;
+ const bar=`<svg viewBox="0 0 600 62" width="100%"><rect x="20" y="22" width="${w}" height="16" rx="4" fill="#eef1f4"/><rect x="20" y="22" width="${w*s.p}" height="16" rx="4" fill="${alarm?"#cf222e":"#0969da"}"/><line x1="${x(thr)}" x2="${x(thr)}" y1="14" y2="46" stroke="#000" stroke-width="2"/><text x="${x(thr)-40}" y="11">alarm threshold ${thr.toFixed(3)}</text><text x="20" y="58">0</text><text x="${20+w+4}" y="34">1</text><text x="${x(s.p)-14}" y="58">score ${s.p.toFixed(3)}</text></svg>`;
 
  $("brain").innerHTML=`<div class="row"><span class="big">${(s.p*100).toFixed(1)}%</span><span class="mute">model score (probability of anomaly)</span></div>${bar}
 
@@ -218,7 +222,7 @@ function muscle(s){const g=$("mus");g.innerHTML="";const W=760,L=84,R=10,T=8,CL=
 
  const acted=s.lvl>=3,first=s.ev.length?s.ev[0][0]:null;
 
- $("musnote").innerHTML=acted?`The last CRC byte arrives at ${us(fe)} µs; the muscle samples the last stop bit at its middle and goes to <b>BACKUP</b> (backup rail on) 6 clocks (60 ns) after that, at ${us(first)} µs, then steps down one level every 20 µs (shortened hold time so each slot is independent; the real default is 50 ms).`:
+ $("musnote").innerHTML=acted?`The frame takes ${us(fe)} µs on the wire; the muscle samples the last stop bit at its middle and goes to <b>BACKUP</b> (backup rail on) 6 clocks (60 ns) after that, at ${us(first)} µs, then steps down one level every 20 µs (shortened hold time so each slot is independent; the real default is 50 ms).`:
 
  `No alarm in this frame, so the muscle stays <b>NORMAL</b> and the rails do not change. ${s.y?"<b style='color:var(--miss)'>This was a real anomaly the brain missed.</b>":""}`}
 
@@ -242,7 +246,7 @@ function muscle(s){const g=$("mus");g.innerHTML="";const W=760,L=84,R=10,T=8,CL=
 
  E.forEach((r,i)=>g.appendChild(el("text",{x:X(i)-8,y:H-12},r.k>5000?"full":r.k)));
 
- g.appendChild(el("text",{x:L+8,y:T+14,style:"fill:#1a7f37"},"recall"));g.appendChild(el("text",{x:L+60,y:T+14,style:"fill:#cf222e"},"false-alarm rate"));g.appendChild(el("text",{x:W-120,y:H-1},"first k samples"))})();
+ g.appendChild(el("text",{x:L+110,y:T+34,style:"fill:#1a7f37"},"recall"));g.appendChild(el("text",{x:L+10,y:T+105,style:"fill:#cf222e"},"false-alarm rate"));g.appendChild(el("text",{x:L+80,y:H+16},"first k samples of the segment"))})();
 
 draw();select(I.findIndex(s=>cat(s)==="hit"));
 

@@ -28,7 +28,9 @@ Gradient-boosted trees (100 trees, depth 3, 14 features, 13 KB of C arrays) trai
 Limits: labels are binary (no fault class), detection is per whole segment (flagging from the first 8-64 samples only works with many false alarms; this is not forecasting), one satellite and one mission, and the C port differs from Python on 9 of 2,123 segments because float32 flips near-tied peak counts (2 decision flips).
 
 ## See it
-Open `docs/demo.html` in a browser: click any of the 529 real test segments to see its waveform, the brain's score, the 8 frame bytes, and the muscle's simulated reaction (state and rails over time). `powershell sim/run_replay.ps1` then `python ml/make_demo.py` rebuilds it.
+![demo](docs/demo.png)
+
+Open `docs/demo.html` in a browser (GitHub shows HTML as source, so download it or clone): click any of the 529 real test segments to see its waveform, the brain's score, the 8 frame bytes, and the muscle's simulated reaction (state and rails over time). `powershell sim/run_replay.ps1` then `python ml/make_demo.py` rebuilds it.
 
 ## Run
 ```
