@@ -1,7 +1,9 @@
 import numpy as np
 import pytest
-from data import load_segments, load_dataset
+from data import RAW, load_segments, load_dataset
 from features import FEATURES, segment_features
+
+pytestmark = pytest.mark.skipif(not (RAW / "dataset.csv").exists(), reason="OPS-SAT-AD data not downloaded (data/raw/opssat-ad)")
 
 
 def test_feature_list_matches_csv():

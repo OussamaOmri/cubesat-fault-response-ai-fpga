@@ -1,5 +1,7 @@
 import numpy as np
-import torch
+import pytest
+
+torch = pytest.importorskip("torch")
 from train_cnn import fit, score, prep, n_params, Net
 
 

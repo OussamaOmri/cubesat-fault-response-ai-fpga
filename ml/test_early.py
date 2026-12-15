@@ -1,11 +1,13 @@
 import numpy as np
+import pytest
 from sklearn.ensemble import GradientBoostingClassifier
-from data import load_segments, load_dataset, split
+from data import RAW, load_segments, load_dataset, split
 from features import segment_features
 from train_trees import clean
 from eval import metrics
 from early_detect import curve
 
+pytestmark = pytest.mark.skipif(not (RAW / "dataset.csv").exists(), reason="OPS-SAT-AD data not downloaded (data/raw/opssat-ad)")
 SUB = ["mean", "var", "std", "kurtosis", "skew", "diff_var", "diff2_var", "n_peaks"]
 
 
