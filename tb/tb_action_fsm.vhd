@@ -105,6 +105,15 @@ begin
     assert state = ISOLATE report "E: lower event must not refresh hold" severity failure;
     idle(4 * HOLD);
 
+    -- G. SAFE entered by an event: three good frames inside the hold time do not release it
+    evt(14); idle(4);
+    assert state = SAFE report "G: not in SAFE" severity failure;
+    alive_p; alive_p; alive_p;
+    assert state = SAFE report "G: SAFE released before the hold time ended" severity failure;
+    idle(HOLD + 5);
+    assert state = WATCH report "G: SAFE not released after hold time with good frames" severity failure;
+    idle(3 * HOLD);
+
     -- F. one state_changed pulse per change
     k := n_chg;
     evt(4); idle(4);
