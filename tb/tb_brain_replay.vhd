@@ -30,6 +30,7 @@ architecture sim of tb_brain_replay is
   signal s_valid, s_ferr, s_ok, s_crc : std_logic;
   signal s_payload : std_logic_vector(47 downto 0);
   signal err_cnt : natural := 0;
+  signal idx_s : natural := 0;
 begin
   clk <= not clk after CLK_P / 2;
 
@@ -47,11 +48,25 @@ begin
 
   track : process (clk)
     variable m : natural := 0;
+    variable cnt : natural := 0;
+    variable prev_st : state_t := NORMAL;
+    variable prev_rl : std_logic_vector(3 downto 0) := "0111";
+    variable first : boolean := true;
+    file ftr : text open write_mode is "sim/replay_trace.csv";
+    variable o : line;
   begin
     if rising_edge(clk) then
+      if first then
+        write(o, string'("slot,clk_in_slot,level,rails")); writeline(ftr, o); first := false;
+      end if;
       if s_ok = '1' then err_cnt <= to_integer(unsigned(s_payload(7 downto 0))); end if;
-      if new_slot = '1' then m := state_t'pos(state); else m := maximum(m, state_t'pos(state)); end if;
+      if new_slot = '1' then m := state_t'pos(state); cnt := 0; else m := maximum(m, state_t'pos(state)); cnt := cnt + 1; end if;
       max_lvl <= m;
+      if state /= prev_st or rail_mask /= prev_rl then
+        write(o, idx_s); write(o, string'(",")); write(o, cnt); write(o, string'(",")); write(o, state_t'pos(state));
+        write(o, string'(",")); write(o, to_integer(unsigned(rail_mask))); writeline(ftr, o);
+        prev_st := state; prev_rl := rail_mask;
+      end if;
     end if;
   end process;
 
@@ -81,7 +96,7 @@ begin
       readline(fin, l);
       if l'length >= 16 then
         hread(l, f);
-        new_slot <= '1'; wait for CLK_P; new_slot <= '0';
+        idx_s <= idx; new_slot <= '1'; wait for CLK_P; new_slot <= '0';
         for i in 7 downto 0 loop tx_byte(f(8 * i + 7 downto 8 * i)); end loop;
         wait for (SLOT - 8 * 10 * CPB - 1) * CLK_P;
         write(o, idx); write(o, string'(",")); write(o, max_lvl); write(o, string'(",")); write(o, err_cnt);
