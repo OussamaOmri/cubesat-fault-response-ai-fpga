@@ -6,6 +6,7 @@ Write-Host "| testbench | result |"
 Write-Host "|---|---|"
 foreach ($f in Get-ChildItem tb -Filter tb_*.vhd | Sort-Object Name) {
   $name = $f.BaseName -replace '^tb_', ''
+  if ($name -eq 'brain_replay') { continue }   # needs generated frames: run sim/run_replay.ps1
   $out = powershell -File sim/run.ps1 -Tb $name | Out-String
   if ($out -match 'RESULT: PASS') { Write-Host "| $name | PASS |" } else { Write-Host "| $name | FAIL |"; $failed++ }
 }

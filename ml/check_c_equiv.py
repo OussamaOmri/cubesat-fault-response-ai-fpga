@@ -44,6 +44,7 @@ def main():
           OUT / "features_py.bin", OUT / "proba_from_py.bin")
     c = np.fromfile(OUT / "features_c.bin", dtype="<f4").reshape(-1, len(SUB)).astype(np.float64)
     ok = True
+    rep = {"features": {}, "model": {}}
     print(f"{'feature':20s} {'worst rel err':>14s} {'n out of tol':>13s}")
     for j, name in enumerate(SUB):
         if name in PEAKS:
@@ -55,6 +56,7 @@ def main():
             bad = int((err > tol).sum()); fail = bad > 0
             worst = float((err / (np.abs(py[:, j]) + atol)).max())
         ok &= not fail
+        rep["features"][name] = dict(worst=float(worst), n_out=bad)
         print(f"{name:20s} {worst:14.3g} {bad:13d}{'  FAIL' if fail else ''}")
     print("FEATURES", "PASS" if ok else "FAIL")
 
@@ -66,8 +68,10 @@ def main():
         p = np.fromfile(OUT / f, dtype="<f4").astype(np.float64)
         d = np.abs(p - ref); flips = int(((p >= thr) != (ref >= thr)).sum())
         print(f"{label:28s} max |dp| {d.max():.2e}  segments |dp|>1e-4: {int((d > 1e-4).sum())}  decision flips at thr {thr:.3f}: {flips}")
+        rep["model"][label] = dict(max_dp=float(d.max()), n_over_1e4=int((d > 1e-4).sum()), flips=flips, n=len(p))
         if label.startswith("C model"):
             ok &= d.max() <= 1e-4 and flips == 0
+    json.dump(rep, open(OUT / "equiv.json", "w"), indent=1)
     print("MODEL", "PASS" if ok else "FAIL")
     return 0 if ok else 1
 
