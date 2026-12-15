@@ -2,7 +2,7 @@
 
 <html lang="en"><head><meta charset="utf-8">
 
-<title>astra-brain-muscle demo</title>
+<title>cubesat-fault-response-ai-fpga demo</title>
 
 <style>
 
@@ -98,7 +98,7 @@ table{border-collapse:collapse;width:100%;font-size:13px}td,th{padding:3px 6px;b
 <footer style="padding:0 24px 28px;color:var(--mute);font-size:12.5px;max-width:1200px">
 <b>What this is:</b> a software-in-the-loop demo. The brain's C code and the muscle's VHDL are real; the muscle runs in a GHDL simulation, not on an FPGA board yet, and the brain runs on a PC, not on the STM32 yet. It shows a personal re-implementation of an on-board fault-response idea (the brain suggests, the muscle decides), not a flight system.<br>
 <b>Limits:</b> labels are binary (normal/anomaly, no fault type); detection is per complete segment, not forecasting; one satellite, one mission; the 24 false alarms and 12 misses above are real results, not hidden.<br>
-<b>Data:</b> OPS-SAT-AD v2, Ruszczak et al., licensed CC BY 4.0, official train/test split; the model never saw these test segments during training. Source and tests: the <code>astra-brain-muscle</code> repository, <code>docs/brain-results.md</code>.</footer>
+<b>Data:</b> OPS-SAT-AD v2, Ruszczak et al., licensed CC BY 4.0, official train/test split; the model never saw these test segments during training. Source and tests: the <code>cubesat-fault-response-ai-fpga</code> repository, <code>docs/brain-results.md</code>.</footer>
 
 <script>
 

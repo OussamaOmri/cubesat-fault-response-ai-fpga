@@ -1,10 +1,25 @@
 Personal re-implementation.
 
-# astra-brain-muscle
+# cubesat-fault-response-ai-fpga
 
-The "muscle" half of a CubeSat on-board fault response, written in VHDL and simulated with GHDL. A brain (a predictive model trained on real satellite telemetry and ported to C; it will run on an STM32 Nucleo-F446RE, but for now it runs on the PC) sends assessments over UART. The FPGA decides what to do with them, runs its own reflex checks on telemetry, switches simulated power rails, and falls back to a safe state if the brain goes silent.
+A small satellite has to survive faults (overheating, a power rail dropping, a sensor going stuck) without waiting for a human on the ground. This project is a software-in-the-loop prototype of that on-board reflex: **a learned model that spots trouble in telemetry, and a hard-wired FPGA circuit that decides what to switch off or on.** The model is trained and tested on real satellite telemetry (OPS-SAT-AD); the FPGA part is VHDL, simulated with GHDL.
 
-**Principle: the brain suggests, the muscle decides.** The brain never commands a rail directly. The FPGA maps severity to an action itself, and its guard overrules the model when they disagree.
+## What "brain" and "muscle" mean here
+
+Think of a person touching a hot pan. The eyes and the mind notice that something is wrong; the hand pulls back by reflex. Here:
+
+| | the **brain** | the **muscle** |
+|---|---|---|
+| what it is | a predictive model in C (gradient-boosted trees) on a microcontroller (planned: STM32 Nucleo-F446RE; for now it runs on a PC) | a circuit in an FPGA (VHDL; for now simulated) |
+| what it does | reads telemetry and estimates "how likely is this an anomaly, and how bad" | applies actions: cuts the payload, isolates a part, switches to the backup power rail, enters safe mode |
+| strengths | flexible, can learn subtle patterns | fast (reacts about 60 ns after the last byte arrives) and predictable |
+| weakness | can be wrong, can hang | simple, fixed rules |
+
+They talk over a UART with fixed 8-byte frames with a CRC. **The brain suggests, the muscle decides:** the brain never switches a power rail itself. The muscle maps the suggestion to an action by its own rules, has its own reflex checks on raw telemetry (limit, rate of change, stuck value) that can overrule the model, and drops to a safe state if the brain goes silent (a watchdog). So a wrong or frozen model cannot take the satellite down on its own.
+
+Example from the demo ([docs/demo.html](docs/demo.html)): a telemetry segment arrives, the brain scores it 96%, sends severity 11; the muscle switches to BACKUP within 60 ns of the last byte, then steps back to NORMAL.
+
+**Status:** everything above is verified in simulation. Nothing runs on a board yet (see "Next").
 
 ```mermaid
 flowchart LR
