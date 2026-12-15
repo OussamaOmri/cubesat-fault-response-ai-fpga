@@ -3,3 +3,6 @@ sim/work/
 *.ghw
 data/raw/
 sim/events.csv
+ml/out/
+__pycache__/
+.pytest_cache/
