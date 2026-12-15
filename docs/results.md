@@ -1,6 +1,6 @@
 # Results (simulation, GHDL 6.0.0, VHDL-2008)
 
-Run everything with `powershell sim/run_all.ps1`. 11 of 11 testbenches pass (full suite about 9 s).
+Run everything with `powershell sim/run_all.ps1`. 12 of 12 testbenches pass (about 75 s: 9 s for 11 of them, about 65 s for `defaults`). `brain_replay` is separate (`sim/run_replay.ps1`, needs the generated frames).
 
 | testbench | what it checks |
 |---|---|
@@ -14,7 +14,8 @@ Run everything with `powershell sim/run_all.ps1`. 11 of 11 testbenches pass (ful
 | watchdog | silent after the timeout, cleared by alive, quiet when alive arrives in time |
 | action_fsm | immediate escalation, step-down per hold, hold refresh, lower event ignored, SAFE entry and exit rules, silent/alive timing |
 | status_tx | frame content, every flag bit alone, period, frame on change, follow-up frame for a change during a transmission |
-| astra_muscle | six end-to-end scenarios at 921600 baud timing (below) |
+| astra_muscle | six end-to-end scenarios at 921600 baud timing, shortened timeouts (below) |
+| defaults | the real default timing end to end (890 ms simulated): alarm to BACKUP, 50 ms step-downs, 500 ms brain silence to SAFE, recovery with three heartbeats, STATUS every 100 ms |
 
 ## End-to-end scenarios (`tb_astra_muscle`)
 
