@@ -1,0 +1,4 @@
+sim/work/
+*.vcd
+*.ghw
+data/raw/
