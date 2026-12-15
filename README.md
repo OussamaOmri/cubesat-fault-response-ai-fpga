@@ -2,6 +2,8 @@ Personal re-implementation.
 
 # cubesat-fault-response-ai-fpga
 
+[![tests](https://github.com/OussamaOmri/cubesat-fault-response-ai-fpga/actions/workflows/ci.yml/badge.svg)](https://github.com/OussamaOmri/cubesat-fault-response-ai-fpga/actions/workflows/ci.yml)
+
 A small satellite has to survive faults (overheating, a power rail dropping, a sensor going stuck) without waiting for a human on the ground. This project is a software-in-the-loop prototype of that on-board reflex: **a learned model that spots trouble in telemetry, and a hard-wired FPGA circuit that decides what to switch off or on.** The model is trained and tested on real satellite telemetry (OPS-SAT-AD); the FPGA part is VHDL, simulated with GHDL.
 
 ## What "brain" and "muscle" mean here

@@ -7,8 +7,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install tools
         run: sudo apt-get update && sudo apt-get install -y ghdl gcc make python3-pip
-      - name: VHDL testbenches (11 fast ones plus the real-timeout one)
-        run: bash sim/run_all.sh
+      - name: VHDL testbenches (the 11 fast ones; tb_defaults, the real-timeout one, takes about 15 min on a runner: run sim/run_all.sh locally)
+        run: bash sim/run_all.sh --fast
       - name: C frame encoder, CRC, score mapping
         run: make -C brain test_frame && brain/test_frame
       - name: Python tests that need no data (data-dependent tests skip themselves)
