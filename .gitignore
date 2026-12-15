@@ -2,3 +2,4 @@ sim/work/
 *.vcd
 *.ghw
 data/raw/
+sim/events.csv

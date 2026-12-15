@@ -48,6 +48,16 @@ SOF hunt: the receiver discards bytes until 0xA5/0xC3. Bad CRC -> drop frame, in
 ## Timing targets (to be measured, not promised)
 At 100 MHz FPGA clock: frame received to rail action in under 20 clock cycles; end to end including the 87 us frame time under 150 us.
 
+## Changes made while building (v0.2, implemented and tested)
+1. Severity buckets: 1-3 WATCH, 4-7 ISOLATE, 8-11 BACKUP, 12-15 SAFE. "Agree" means same bucket, "contradict" means different buckets (guard wins).
+2. A model assessment only counts at severity >= 8 and risk >= 128. The latest guard trip and model event each stay live for AGREE_WINDOW_CLKS (default 5 s) so agreement works across a few samples.
+3. Guard severities: limit break 6, rate break 8, stuck sensor 5 (highest applies). Stuck and out-of-range sensors trip on every further sample.
+4. Frame parser drops a partial frame after about 3.7 byte times without a byte (IDLE_TIMEOUT_CLKS), so a false SOF or truncated frame cannot swallow a frame that follows after a gap.
+5. Step-down is one level per HOLD (default 50 ms); an event at or above the current level refreshes the hold.
+6. Leaving SAFE goes to WATCH, needs silent low, hold timer 0 and 3 alive pulses counted since silence or SAFE entry. An alive pulse counts in the same clock in which silent is still high (the watchdog clears silent one clock later).
+7. Duplicate SEQ frames are ignored and do not count as alive.
+8. After a UART framing error the receiver waits for the line to go high before re-arming.
+
 ## Open questions
 1. Is a 500 ms brain timeout right for the telemetry rate we replay (1 s or 5 s sampling)? Probably it must scale with the sampling period.
 2. Guard limits: percentile limits from healthy data, per channel, loaded as FPGA constants for now.

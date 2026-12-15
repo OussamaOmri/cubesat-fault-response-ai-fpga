@@ -2,6 +2,7 @@ library ieee;
 use std.env.finish;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
+use std.textio.all;
 use work.astra_pkg.all;
 
 -- End-to-end scenarios on the real 921600 baud timing (CPB = 109). Timeouts are shortened:
@@ -30,6 +31,7 @@ architecture sim of tb_astra_muscle is
   signal n_rail : natural := 0;
   signal n_st : natural := 0;
   signal st_log : st_log_t := (others => NORMAL);
+  signal scenario : character := ' ';
   signal watch : boolean := false;
   signal bad_rail : boolean := false;
 
@@ -87,6 +89,28 @@ begin
     end if;
   end process;
 
+  -- event log for the plots: time in ns, signal, value
+  logger : process
+    file f : text open write_mode is "sim/events.csv";
+    variable l : line;
+    procedure put(name, val : string) is
+    begin
+      write(l, integer(now / 1 ns)); write(l, string'(",")); write(l, name); write(l, string'(","));
+      write(l, val); writeline(f, l);
+    end procedure;
+  begin
+    write(l, string'("t_ns,signal,value")); writeline(f, l);
+    loop
+      wait on brain_rx, telem_rx, rail_mask, state, scenario, t_stop;
+      if brain_rx'event then put("brain_rx", std_logic'image(brain_rx)); end if;
+      if telem_rx'event then put("telem_rx", std_logic'image(telem_rx)); end if;
+      if rail_mask'event then put("rail_mask", to_string(rail_mask)); end if;
+      if state'event then put("state", state_t'image(state)); end if;
+      if scenario'event then put("scenario", string'("") & scenario); end if;
+      if t_stop'event then put("t_stop", integer'image(integer(t_stop / 1 ns))); end if;
+    end loop;
+  end process;
+
   process (rail_mask) begin
     t_rail <= now; n_rail <= n_rail + 1;
   end process;
@@ -126,6 +150,7 @@ begin
   begin
     rst <= '1'; idle(10); rst <= '0'; idle(10);
 
+    scenario <= 'a';
     -- (a) healthy: heartbeats plus in-range telemetry, rails never leave "0111"
     hb; watch <= true;
     for i in 0 to 5 loop beat_and_telem(0, 100 + 10 * i); end loop;
@@ -133,6 +158,7 @@ begin
     assert not bad_rail report "(a) rails changed during healthy operation" severity failure;
     assert state = NORMAL and rail_mask = "0111" report "(a) not NORMAL" severity failure;
 
+    scenario <= 'b';
     -- (b) model alert, severity 10, risk 200: BACKUP, measured reaction time
     before := n_rail; assess(10, 200);
     assert rail_mask = "1011" and state = BACKUP report "(b) expected BACKUP rails 1011" severity failure;
@@ -146,6 +172,7 @@ begin
     beats(14);                                            -- brain alive while the hold steps the state down
     assert state = NORMAL and rail_mask = "0111" report "(b) did not return to NORMAL" severity failure;
 
+    scenario <= 'c';
     -- (c) guard only: telemetry above the limit with a small step isolates, no model involved
     beat_and_telem(0, 980); beat_and_telem(0, 990); beat_and_telem(0, 1000);
     before := n_rail; beat_and_telem(0, 1020);
@@ -154,6 +181,7 @@ begin
     beats(14);
     assert state = NORMAL report "(c) did not return to NORMAL" severity failure;
 
+    scenario <= 'd';
     -- (d) brain goes silent: SAFE after the timeout; one frame is not enough, three are
     idle(T_OUT + 30_000);
     assert rail_mask = "0000" and state = SAFE report "(d) silent brain must force SAFE" severity failure;
@@ -165,6 +193,7 @@ begin
     beats(14);
     assert state = NORMAL report "(d) did not settle to NORMAL" severity failure;
 
+    scenario <= 'e';
     -- (e) corrupt CRC: nothing happens, and STATUS reports the error
     before := n_rail;
     bseq := bseq + 1; send_brain(mk_assess(bseq, 14, 3, 255, 1, 1, true)); idle(GAP);
@@ -173,6 +202,7 @@ begin
     assert last_status(10) = '1' and unsigned(last_status(7 downto 0)) >= 1
       report "(e) STATUS must show crc flag and error count" severity failure;
 
+    scenario <= 'f';
     -- (f) guard trip (rate break, 8) and model alert (11) in the same clock: one jump to SAFE
     beat_and_telem(1, 0);
     before := n_st;

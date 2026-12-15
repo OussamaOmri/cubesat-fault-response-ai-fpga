@@ -1,0 +1,12 @@
+# Runs every testbench in tb/ and prints a PASS/FAIL table. Exits 1 if any test fails.
+$root = Split-Path $PSScriptRoot -Parent
+Set-Location $root
+$failed = 0
+Write-Host "| testbench | result |"
+Write-Host "|---|---|"
+foreach ($f in Get-ChildItem tb -Filter tb_*.vhd | Sort-Object Name) {
+  $name = $f.BaseName -replace '^tb_', ''
+  $out = powershell -File sim/run.ps1 -Tb $name | Out-String
+  if ($out -match 'RESULT: PASS') { Write-Host "| $name | PASS |" } else { Write-Host "| $name | FAIL |"; $failed++ }
+}
+if ($failed -gt 0) { Write-Host "$failed testbench(es) failed"; exit 1 }
