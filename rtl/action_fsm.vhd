@@ -5,7 +5,7 @@ use work.astra_pkg.all;
 
 -- Level 0..4 = NORMAL, WATCH, ISOLATE, BACKUP, SAFE. The level of the target severity bucket is taken at once.
 -- Step-down is one level per HOLD_CLKS without an event at or above the current level.
--- silent forces SAFE. SAFE is left (to WATCH) only when silent is low, the hold timer is 0 and
+-- silent forces SAFE, except in the clock of an alive pulse (silent falls one clock after alive). SAFE is left (to WATCH) only when silent is low, the hold timer is 0 and
 -- GOOD_TO_LEAVE_SAFE alive pulses were counted since the last silence or SAFE entry.
 entity action_fsm is
   generic (HOLD_CLKS : positive := 5_000_000; GOOD_TO_LEAVE_SAFE : positive := 3);
@@ -63,7 +63,7 @@ begin
         nl := lvl;
         b  := bucket(to_integer(unsigned(target_sev)));
         ev := target_valid = '1' and b > 0;
-        if silent = '1' then
+        if silent = '1' and alive = '0' then
           nl := 4; good <= 0;
         else
           if ev then

@@ -119,6 +119,18 @@ begin
     evt(4); idle(4);
     assert n_chg = k + 1 report "F: expected exactly one state_changed pulse" severity failure;
 
+    -- H. real watchdog timing: silent only falls one clock AFTER the first alive pulse.
+    --    That first frame must still count, so three frames are enough.
+    idle(4 * HOLD);
+    silent <= '1'; idle(4);
+    assert state = SAFE report "H: not in SAFE" severity failure;
+    alive <= '1'; wait for CLK_P; silent <= '0'; alive <= '0'; wait for 2 * CLK_P;
+    assert state = SAFE report "H: left SAFE after 1 frame" severity failure;
+    alive_p;
+    assert state = SAFE report "H: left SAFE after 2 frames" severity failure;
+    alive_p; idle(2);
+    assert state = WATCH report "H: first frame lost to the one-clock silent delay" severity failure;
+
     report "TB_PASS";
     finish;
     wait;

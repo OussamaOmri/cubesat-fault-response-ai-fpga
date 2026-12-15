@@ -18,7 +18,7 @@ entity arbiter is
     assess_sev   : in  std_logic_vector(3 downto 0);
     assess_risk  : in  std_logic_vector(7 downto 0);
     target_valid : out std_logic;
-    target_sev   : out std_logic_vector(3 downto 0)
+    target_sev   : out std_logic_vector(3 downto 0) := (others => '0')
   );
 end;
 
