@@ -1,0 +1,19 @@
+name: slow tests
+# The real-timeout testbench (50 ms steps, 500 ms brain silence) simulates about 90 M clocks: about 10 minutes.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 5 * * 1"
+jobs:
+  defaults:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ghdl
+      - name: tb_defaults
+        run: |
+          mkdir -p sim/work
+          ghdl -i --std=08 --workdir=sim/work rtl/*.vhd tb/tb_defaults.vhd
+          ghdl -m --std=08 --workdir=sim/work tb_defaults
+          ghdl -r --std=08 --workdir=sim/work tb_defaults --assert-level=error --stop-time=2500ms 2>&1 | tee out.txt
+          grep -q TB_PASS out.txt

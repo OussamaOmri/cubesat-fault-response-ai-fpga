@@ -4,7 +4,7 @@ Personal re-implementation.
 
 [![tests](https://github.com/OussamaOmri/cubesat-fault-response-ai-fpga/actions/workflows/ci.yml/badge.svg)](https://github.com/OussamaOmri/cubesat-fault-response-ai-fpga/actions/workflows/ci.yml)
 
-A small satellite has to survive faults (overheating, a power rail dropping, a sensor going stuck) without waiting for a human on the ground. This project is a software-in-the-loop prototype of that on-board reflex: **a learned model that spots trouble in telemetry, and a hard-wired FPGA circuit that decides what to switch off or on.** The model is trained and tested on real satellite telemetry (OPS-SAT-AD); the FPGA part is VHDL, simulated with GHDL.
+A small satellite has to survive faults without waiting for a human on the ground. This project is a software-in-the-loop prototype of that on-board reflex: **a learned model that spots anomalies in telemetry (normal or anomalous; the data has no fault types), and a hard-wired FPGA circuit that decides what to switch off or on.** The model is trained and tested on real satellite telemetry (OPS-SAT-AD); the FPGA part is VHDL, simulated with GHDL.
 
 ## What "brain" and "muscle" mean here
 
@@ -12,14 +12,14 @@ Think of a person touching a hot pan. The eyes and the mind notice that somethin
 
 | | the **brain** | the **muscle** |
 |---|---|---|
-| what it is | a predictive model in C (gradient-boosted trees) on a microcontroller (planned: STM32 Nucleo-F446RE; for now it runs on a PC) | a circuit in an FPGA (VHDL; for now simulated) |
-| what it does | reads telemetry and estimates "how likely is this an anomaly, and how bad" | applies actions: cuts the payload, isolates a part, switches to the backup power rail, enters safe mode |
-| strengths | flexible, can learn subtle patterns | fast (reacts about 60 ns after the last byte arrives) and predictable |
+| what it is | an anomaly-detection model (gradient-boosted trees), trained in Python and re-written in C so it can run on a microcontroller (planned: STM32 Nucleo-F446RE; for now the C runs on a PC) | a circuit in an FPGA (VHDL; for now simulated) |
+| what it does | reads telemetry and estimates "how likely is this an anomaly", then maps that to a severity | applies actions: cuts the payload, isolates a part, switches to the backup power rail, enters safe mode |
+| strengths | flexible, can learn subtle patterns | fast (about 60 ns after the last byte's stop bit is sampled) and predictable |
 | weakness | can be wrong, can hang | simple, fixed rules |
 
 They talk over a UART with fixed 8-byte frames with a CRC. **The brain suggests, the muscle decides:** the brain never switches a power rail itself. The muscle maps the suggestion to an action by its own rules, has its own reflex checks on raw telemetry (limit, rate of change, stuck value) that can overrule the model, and drops to a safe state if the brain goes silent (a watchdog). So a wrong or frozen model cannot take the satellite down on its own.
 
-Example from the demo ([docs/demo.html](docs/demo.html)): a telemetry segment arrives, the brain scores it 96%, sends severity 11; the muscle switches to BACKUP within 60 ns of the last byte, then steps back to NORMAL.
+Example from the demo ([docs/demo.html](docs/demo.html)): a telemetry segment arrives, the brain scores it 96%, sends severity 11; the muscle switches to BACKUP about 60 ns after the last byte is received, then steps back to NORMAL.
 
 **Status:** everything above is verified in simulation. Nothing runs on a board yet (see "Next").
 
@@ -51,10 +51,10 @@ flowchart LR
 ```
 
 ## Results
-12 of 12 testbenches pass (one of them, `tb_defaults`, runs the real default timeouts: 50 ms steps, 500 ms brain silence, 100 ms status); six end-to-end scenarios; measured reaction time 6 clocks (60 ns at 100 MHz) after the last frame byte. Details and plots: [docs/results.md](docs/results.md).
+12 of 12 testbenches pass (one of them, `tb_defaults`, runs the real default timeouts: 50 ms steps, 500 ms brain silence, 100 ms status); six end-to-end scenarios; measured reaction time 6 clocks (60 ns at 100 MHz) after the last frame byte's stop bit is sampled. Details and plots: [docs/results.md](docs/results.md).
 
 ## Brain model
-Gradient-boosted trees (100 trees, depth 3, 14 features, 13 KB of C arrays) trained on OPS-SAT-AD real telemetry (2,123 labelled segments, ESA operators' labels). Test set (529 segments): recall 0.894 at 5.8% false alarms, AUC-PR 0.953. A 1,100-sample-buffer C feature extractor and the exported trees match Python (trees alone to 3e-7); the 529 test segments, run through the C brain and the VHDL muscle at real baud timing, made the muscle act in 125 slots, exactly as the model decided (529 of 529 slots matched). A small 1D-CNN (2,801 parameters) was trained as challenger and lost (see the comparison above). All numbers and the ways they can mislead: [docs/brain-results.md](docs/brain-results.md).
+Gradient-boosted trees (100 trees, depth 3, 14 features, 13 KB of C arrays) trained on OPS-SAT-AD real telemetry (2,123 labelled segments, ESA operators' labels). Test set (529 segments): recall 0.894 at 5.8% false alarms with the threshold chosen on training data (0.894 also when the threshold is set to exactly 5% on the test scores), AUC-PR 0.953. A 1,100-sample-buffer C feature extractor and the exported trees match Python (trees alone to 3e-7); the 529 test segments, run through the C brain and the VHDL muscle at real baud timing, made the muscle act in 125 slots, exactly as the model decided (529 of 529 slots matched). A small 1D-CNN (2,801 parameters) was trained as challenger and lost (see the comparison above). All numbers and the ways they can mislead: [docs/brain-results.md](docs/brain-results.md).
 
 Limits: labels are binary (no fault class), detection is per whole segment (a second model trained on partial segments catches about half of the anomalies from the first 32 to 64 samples at about 3% false alarms, and little before that; this is not forecasting), one satellite and one mission, and the C port differs from Python on 9 of 2,123 segments because float32 flips near-tied peak counts (2 decision flips).
 
@@ -76,7 +76,10 @@ python ml/train_trees.py                      # trains and evaluates the four tr
 wsl make -C brain test_features test_frame make_frames && python ml/check_c_equiv.py   # C vs Python
 powershell sim/run_replay.ps1                 # 529 real segments -> C brain -> VHDL muscle -> check
 ```
-Needs GHDL (tested with 6.0.0, mcode) and Python with matplotlib for the plots.
+Needs GHDL (tested locally with 6.0.0 mcode, and in CI with 4.1.0 on Linux) and Python with matplotlib for the plots. On Linux or macOS use `bash sim/run_all.sh` (`--fast` skips the 10-minute real-timeout testbench).
+
+## What the CI checks
+GitHub Actions (badge at the top) runs on every push: the 11 fast VHDL testbenches, a replay of 80 real model decisions through the VHDL muscle (frames and expectations in `sim/fixtures/`, no dataset needed), the C unit tests and a warning-free build of all C programs, and the Python tests that need no dataset. A separate workflow (`slow.yml`, weekly and on demand) runs `tb_defaults`. **Not run in CI**, because they need the OPS-SAT-AD dataset: the check that my features match the authors' `dataset.csv`, the C-against-Python equivalence on all 2,123 segments, the training scripts and the full 529-segment replay. Run those locally as shown above (pytest lists the skipped ones).
 
 ## Layout
 `rtl/` design files, `tb/` one self-checking testbench per entity plus the top-level scenarios, `sim/` runners and plot script, `docs/` interface spec, results, brain results, demo page and plots.
@@ -84,14 +87,14 @@ Needs GHDL (tested with 6.0.0, mcode) and Python with matplotlib for the plots.
 ## What this is not
 - Simulation only. No board yet, no radiation / EMI / thermal testing.
 - The guard limits are placeholders. Real values come from healthy telemetry.
-- Timeouts in the scenarios are shortened; the default generics (500 ms silent timeout, 50 ms hold) were not simulated end to end.
+- The six end-to-end scenarios use shortened timeouts. The real defaults (50 ms hold, 500 ms brain silence, 100 ms status) are simulated end to end by `tb_defaults`, which takes about a minute locally and 10 minutes on a CI runner.
 
 ## Known limits
 - If the telemetry link dies, the reflex guard simply sees nothing and does not raise an alarm. Only the brain link has a watchdog.
 - A false start byte followed immediately by a good frame costs that one frame; the next one decodes (tested).
 - After reset the brain counts as silent until its first frame, so a brain that never speaks leaves the system in SAFE after the timeout.
 - The reset input is assumed synchronous. A button reset on real hardware needs a synchroniser.
-- Model assessments below severity 8 are ignored by the arbiter on purpose; the WATCH level is only reached through the guard.
+- Model assessments below severity 8 are ignored by the arbiter on purpose. The guard only produces severities 5, 6 and 8, so nothing escalates to WATCH: that level is only passed through when stepping down or leaving SAFE.
 - Telemetry frames have a SEQ byte that is not checked.
 
 ## Next: firmware on the board (not started)

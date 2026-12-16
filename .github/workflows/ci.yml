@@ -6,13 +6,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install tools
-        run: sudo apt-get update && sudo apt-get install -y ghdl gcc make python3-pip
-      - name: VHDL testbenches (the 11 fast ones)
-        # tb_defaults (real 50 ms / 500 ms timeouts) takes about 10 min on a runner; run sim/run_all.sh locally for it
-        run: bash sim/run_all.sh --fast
-      - name: C frame encoder, CRC, score mapping
-        run: make -C brain test_frame && brain/test_frame
-      - name: Python tests that need no data (data-dependent tests skip themselves)
         run: |
+          sudo apt-get update && sudo apt-get install -y ghdl gcc make python3-pip
           pip install numpy pandas scipy scikit-learn matplotlib pytest
-          python -m pytest ml -q
+      - name: VHDL testbenches (the 11 fast ones)
+        # tb_defaults (real 50 ms / 500 ms timeouts) takes about 10 min: it runs in slow.yml
+        run: bash sim/run_all.sh --fast
+      - name: Muscle replay of 80 real model decisions (no dataset needed)
+        run: bash sim/run_replay_fixture.sh
+      - name: C code, all targets compile with -Wall -Wextra; frame and mapping tests
+        run: make -C brain test_frame test_features make_frames && brain/test_frame
+      - name: Python tests (those that need the dataset are skipped here and listed)
+        run: python -m pytest ml -q -rs
