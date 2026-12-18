@@ -12,7 +12,7 @@ Think of a person touching a hot pan. The eyes and the mind notice that somethin
 
 | | the **brain** | the **muscle** |
 |---|---|---|
-| what it is | an anomaly-detection model (gradient-boosted trees), trained in Python and re-written in C so it can run on a microcontroller (planned: STM32 Nucleo-F446RE; for now the C runs on a PC) | a circuit in an FPGA (VHDL; for now simulated) |
+| what it is | an anomaly-detection model (gradient-boosted trees), trained in Python and re-written in C so it can run on a microcontroller (runs today on a NUCLEO-F103RB board and on a PC; planned target: STM32 Nucleo-F446RE) | a circuit in an FPGA (VHDL; for now simulated) |
 | what it does | reads telemetry and estimates "how likely is this an anomaly", then maps that to a severity | applies actions: cuts the payload, isolates a part, switches to the backup power rail, enters safe mode |
 | strengths | flexible, can learn subtle patterns | fast (about 60 ns after the last byte's stop bit is sampled) and predictable |
 | weakness | can be wrong, can hang | simple, fixed rules |
@@ -21,7 +21,7 @@ They talk over a UART with fixed 8-byte frames with a CRC. **The brain suggests,
 
 Example from the demo ([docs/demo.html](docs/demo.html)): a telemetry segment arrives, the brain scores it 96%, sends severity 11; the muscle switches to BACKUP about 60 ns after the last byte is received, then steps back to NORMAL.
 
-**Status:** everything above is verified in simulation. Nothing runs on a board yet (see "Next").
+**Status:** the muscle is verified in simulation (no FPGA board yet). The brain runs on a real NUCLEO-F103RB microcontroller and gives the same answers as the PC build on all 2,123 segments (see "On a real chip").
 
 ## Model comparison: boosted trees vs a neural network
 
@@ -58,6 +58,16 @@ Gradient-boosted trees (100 trees, depth 3, 14 features, 13 KB of C arrays) trai
 
 Limits: labels are binary (no fault class), detection is per whole segment (a second model trained on partial segments catches about half of the anomalies from the first 32 to 64 samples at about 3% false alarms, and little before that; this is not forecasting), one satellite and one mission, and the C port differs from Python on 9 of 2,123 segments because float32 flips near-tied peak counts (2 decision flips).
 
+## On a real chip
+The brain's C code (features, 100 trees, frame encoder) runs on a **NUCLEO-F103RB** (Cortex-M3, 72 MHz, 20 KB RAM, no floating-point unit). The PC streams the real telemetry segments over the board's USB serial port and checks every answer:
+
+- **529 of 529** test-segment answers byte-identical to the PC build (ASSESS frames), features bit-identical on **all 2,123** segments, largest score difference 6e-8.
+- Frames made by the board, fed into the simulated VHDL muscle: all 529 slots act as the model decided.
+- **18.5 KB of flash** (14%), **13.5 KB of RAM** (66%).
+- Model: **0.79 ms**; feature extraction: **a few ms for short segments up to 380 ms for the longest** (mean 26 ms), far below the seconds a segment takes to collect.
+
+Details, limits and how to reproduce: [docs/hardware-results.md](docs/hardware-results.md). Firmware and bring-up steps (LED blink, serial echo, frame check): [firmware/nucleo-f103rb](firmware/nucleo-f103rb/README.md).
+
 ## See it
 ![demo](docs/demo.png)
 
@@ -79,13 +89,13 @@ powershell sim/run_replay.ps1                 # 529 real segments -> C brain -> 
 Needs GHDL (tested locally with 6.0.0 mcode, and in CI with 4.1.0 on Linux) and Python with matplotlib for the plots. On Linux or macOS use `bash sim/run_all.sh` (`--fast` skips the 10-minute real-timeout testbench).
 
 ## What the CI checks
-GitHub Actions (badge at the top) runs on every push: the 11 fast VHDL testbenches, a replay of 80 real model decisions through the VHDL muscle (frames and expectations in `sim/fixtures/`, no dataset needed), the C unit tests and a warning-free build of all C programs, and the Python tests that need no dataset. A separate workflow (`slow.yml`, weekly and on demand) runs `tb_defaults`. **Not run in CI**, because they need the OPS-SAT-AD dataset: the check that my features match the authors' `dataset.csv`, the C-against-Python equivalence on all 2,123 segments, the training scripts and the full 529-segment replay. Run those locally as shown above (pytest lists the skipped ones).
+GitHub Actions (badge at the top) runs on every push: the 11 fast VHDL testbenches, a replay of 80 real model decisions through the VHDL muscle (frames and expectations in `sim/fixtures/`, no dataset needed), the C unit tests and a warning-free build of all C programs, and the Python tests that need no dataset. A separate workflow (`slow.yml`, weekly and on demand) runs `tb_defaults`. **Not run in CI**, because they need the OPS-SAT-AD dataset: the check that my features match the authors' `dataset.csv`, the C-against-Python equivalence on all 2,123 segments, the training scripts and the full 529-segment replay. Run those locally as shown above (pytest lists the skipped ones). The tests on the real board (`firmware/nucleo-f103rb/pc/`) need the board and are not run in CI.
 
 ## Layout
-`rtl/` design files, `tb/` one self-checking testbench per entity plus the top-level scenarios, `sim/` runners and plot script, `docs/` interface spec, results, brain results, demo page and plots.
+`firmware/` code for the NUCLEO-F103RB and the PC tools that test it, `brain/` the brain's C code, `ml/` training and evaluation, `rtl/` design files, `tb/` one self-checking testbench per entity plus the top-level scenarios, `sim/` runners and plot script, `docs/` interface spec, results, brain results, demo page and plots.
 
 ## What this is not
-- Simulation only. No board yet, no radiation / EMI / thermal testing.
+- The muscle is simulation only (no FPGA board yet), and the link brain to FPGA is not wired. No radiation, EMI or thermal testing.
 - The guard limits are placeholders. Real values come from healthy telemetry.
 - The six end-to-end scenarios use shortened timeouts. The real defaults (50 ms hold, 500 ms brain silence, 100 ms status) are simulated end to end by `tb_defaults`, which takes about a minute locally and 10 minutes on a CI runner.
 
@@ -97,8 +107,10 @@ GitHub Actions (badge at the top) runs on every push: the 11 fast VHDL testbench
 - Model assessments below severity 8 are ignored by the arbiter on purpose. The guard only produces severities 5, 6 and 8, so nothing escalates to WATCH: that level is only passed through when stepping down or leaving SAFE.
 - Telemetry frames have a SEQ byte that is not checked.
 
-## Next: firmware on the board (not started)
-Needs the Nucleo-F446RE connected over USB, a toolchain (STM32CubeIDE 2.3.0 includes `arm-none-eabi-gcc` 14.3; PlatformIO has no ARM packages installed), DWT cycle counter to time `feat_finish` and `gbt_predict_proba`, UART to the PC first and later to the Nexys3 (which also needs Xilinx ISE 14.7). The C in `brain/` is written for that target (float32, no malloc; `expf` and `sqrtf` from libm).
+## Next
+- Nexys3 FPGA board (expected end of December 2026): synthesize the VHDL with Xilinx ISE 14.7, then wire the brain's UART (3.3 V, TX, RX, ground) to it and replay the segments for real.
+- On the board firmware: timeouts for half-sent frames, heartbeat and STATUS handling, then the same on the NUCLEO-F446RE (with FPU).
+- Feed the reflex guard with real telemetry and replace its placeholder limits.
 
 ## License
 Code: MIT (see [LICENSE](LICENSE)). Data: OPS-SAT-AD v2 by Ruszczak et al., CC BY 4.0, not included in this repository; download it separately.
