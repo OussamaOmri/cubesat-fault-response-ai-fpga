@@ -11,3 +11,4 @@ brain/test_frame
 brain/run_segments
 sim/replay_*
 sim/replay_status*
+firmware/nucleo-f103rb/build/
