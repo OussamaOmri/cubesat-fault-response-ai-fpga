@@ -51,6 +51,9 @@ int main(int argc, char **argv)
     status_t s;
     CHECK(frame_status_parse(st, &s) == 0);
     CHECK(s.seq_echo == 7 && s.state == 3 && s.rail_mask == 0x0B && s.flags == 5 && s.err_count == 2);
+    uint8_t built[8];
+    frame_status_build(built, 7, 3, 0x0B, 5, 2);
+    CHECK(memcmp(built, st, 8) == 0);
     uint8_t bad[8]; memcpy(bad, st, 8);
     bad[7] ^= 1; CHECK(frame_status_parse(bad, &s) == -1);
     memcpy(bad, st, 8); bad[0] = 0xA5; CHECK(frame_status_parse(bad, &s) == -1);
